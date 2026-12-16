@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLOW BOT // Setup C</title>
+<style>
+:root{--bg:#05070d;--card:#0b1020;--line:#1a2338;--tx:#c8d3ea;--dim:#5b6783;--g:#2ee57d;--r:#ff4d5e;--y:#ffc83d;--c:#38bdf8;--p:#a78bfa;--o:#ff9a3d}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% -10%,#0d1530,#05070d 60%);color:var(--tx);font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:100vh;display:flex;justify-content:center;padding:18px}
+.wrap{width:100%;max-width:640px;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.hd{display:flex;justify-content:space-between;align-items:center}
+.hd h1{margin:0;font-size:20px;letter-spacing:.06em}.hd small{color:var(--dim)}
+.pill{border:1px solid var(--c);color:var(--c);border-radius:6px;padding:3px 10px;font-size:11px;background:none;cursor:pointer;font-family:inherit}
+.pill.live{box-shadow:0 0 10px #38bdf855}
+.pnl{font-size:46px;font-weight:700;letter-spacing:.02em;text-shadow:0 0 18px currentColor;display:flex;align-items:baseline;gap:10px}
+.pnl small{font-size:14px;text-shadow:none}
+.pos{color:var(--g)}.neg{color:var(--r)}.yel{color:var(--y)}
+.stats{display:flex;gap:28px;margin-top:6px}.stats div span{display:block;color:var(--dim);font-size:11px;letter-spacing:.08em}
+.stats div b{font-size:26px}
+.bar{height:4px;background:#12192b;border-radius:3px;margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--c);width:0}
+.lbl{color:var(--dim);font-size:11px;letter-spacing:.08em;display:flex;justify-content:space-between}
+canvas{width:100%;display:block}
+.stages{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.st{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#0a0f1d;transition:.2s}
+.st b{font-size:10px;letter-spacing:.05em;display:flex;align-items:center;gap:5px}
+.st b:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--col);opacity:.35}
+.st em{font-style:normal;color:var(--dim);font-size:10px}
+.st.hot{border-color:var(--col);box-shadow:0 0 12px -2px var(--col)}.st.hot b:before{opacity:1}
+.tape{max-height:340px;overflow:hidden;position:relative}
+.tape:after{content:"";position:absolute;inset:auto 0 0 0;height:90px;background:linear-gradient(transparent,var(--card))}
+.row{display:grid;grid-template-columns:70px 60px 56px 1fr 80px;gap:8px;padding:3px 0;align-items:center}
+.tag{font-size:10px;border-radius:4px;padding:1px 6px;text-align:center;border:1px solid}
+.tag.w{color:var(--g);border-color:#1f6b45;background:#0d2a1c}.tag.l{color:var(--r);border-color:#6b2530;background:#2a0f15}
+.row .r{text-align:right}
+.cmd{color:var(--c);min-height:18px}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--dim);font-size:11px}
+.ctl input[type=range]{accent-color:var(--c)}
+.note{color:var(--dim);font-size:11px}
+.glow{animation:gl .6s}@keyframes gl{from{box-shadow:0 0 22px #2ee57d88}to{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card hd"><div><h1>FLOW BOT <small>// Setup C</small></h1><small id="per">$2,500 per trade</small></div>
+    <button class="pill live" id="mode">● REPLAY</button></div>
+
+  <div class="card" id="top">
+    <div class="pnl"><span id="pnl" class="pos">+$0.00</span><small id="last"></small></div>
+    <div class="stats">
+      <div><span>TRADES</span><b id="n">0</b></div>
+      <div><span>WINS</span><b id="w" class="pos">0</b></div>
+      <div><span>LOSSES</span><b id="l" class="neg">0</b></div>
+      <div><span>WIN %</span><b id="wp" class="yel">0</b></div>
+    </div>
+    <div class="bar"><i id="prog"></i></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl"><span>MINDSTREAM · every alert → grader</span></div>
+    <canvas id="mind" width="1200" height="760"></canvas>
+    <div class="cmd" id="cmd">&gt; waiting for alerts</div>
+  </div>
+
+  <div class="stages" id="stages"></div>
+
+  <div class="card">
+    <div class="lbl"><span>EQUITY + MONTHLY P&amp;L</span><span id="cnt" style="color:var(--p)"></span></div>
+    <canvas id="eq" width="1200" height="520"></canvas>
+  </div>
+
+  <div class="card tape"><div class="lbl"><span>TRADE TAPE</span><span>tail -f</span></div><div id="tape"></div></div>
+
+  <div class="card ctl">
+    <button class="pill" id="play">⏸ pause</button><button class="pill" id="restart">↺ restart</button>
+    speed <input type="range" id="spd" min="1" max="40" value="12">
+    <label class="pill">load trades.json<input type="file" id="file" accept=".json" hidden></label>
+    <span class="note" style="flex-basis:100%">Paper-trading simulation on synthetic option flow. Nothing here is a real order or evidence of real returns. Win rate and payoffs are assumptions of the simulator (see bot/pipeline.py).</span>
+  </div>
+</div>
+
+<script>
+// ---------- seeded RNG ----------
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const T="TSLA NVDA AMD META MSFT AMZN GOOGL AAPL MU PLTR MRNA AVGO INTC HOOD MSTR SNDK ORCL CRM DELL LITE IONQ MRVL AAOI TSM VRT RKLB NBIS CIFR COHR CRWV BABA".split(" ");
+const STRAT=["Custom Grenade","Custom Grenade #2","Urgent Repeater","Sweep Cluster"];
+const BASE=2500, STOP=-0.42;
+
+// ---------- JS mirror of bot/pipeline.py (listener → grader → filter → sizer → executor → exit mgr) ----------
+function simulate(seed=7){
+  const R=rng(seed), out=[], end=new Date(); end.setHours(0,0,0,0);
+  const start=new Date(end); start.setDate(start.getDate()-330);
+  for(let d=new Date(start); d<=end; d.setDate(d.getDate()+1)){
+    if(d.getDay()%6===0) continue;
+    const k=Math.floor(R()*4)+1;
+    for(let i=0;i<k;i++){
+      const prem=Math.exp(12.5+.8*(R()+R()+R()-1.5)*1.6), voi=Math.exp(.6+.6*(R()+R()+R()-1.5)*1.6);
+      const sweep=R()<.45, dte=[2,7,14,30,45][Math.floor(R()*5)], call=R()<.8;
+      let g=Math.min(prem/1e6,1)*.35+Math.min(voi/4,1)*.3+.15*sweep+.1*(dte<=14)+.1*call+.35; g=Math.min(g,.99);
+      if(g<.8||prem<5e4) continue;                                  // FILTER
+      const pw=.40+.18*(g-.8)/.2+.08*sweep;                          // assumed edge
+      const win=R()<pw, pct=win?Math.min(Math.exp(-1.2+.9*(R()+R()+R()-1.5)*1.6)+.08,2.5):STOP;
+      out.push({day:d.toISOString().slice(0,10),ticker:T[Math.floor(R()*T.length)],side:call?"call":"put",
+        strategy:STRAT[Math.floor(R()*4)],grade:+g.toFixed(2),size:BASE,pct,pnl:BASE*pct,win});
+    }
+  }
+  return out;
+}
+
+let trades=[], idx=0, run=0, wins=0, series=[], months=[], paused=false, lastCards=[];
+function reset(){idx=0;run=0;wins=0;series=[];months=[];lastCards=[];document.getElementById("tape").innerHTML="";draw();setStats()}
+function load(t){trades=t;reset()}
+
+// ---------- header + stats ----------
+const $=id=>document.getElementById(id), fmt=n=>(n<0?"-":"+")+"$"+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+function setStats(t){
+  $("pnl").textContent=fmt(run);$("pnl").className=run>=0?"pos":"neg";
+  $("n").textContent=idx;$("w").textContent=wins;$("l").textContent=idx-wins;$("wp").textContent=idx?Math.round(100*wins/idx):0;
+  $("prog").style.width=(trades.length?100*idx/trades.length:0)+"%";$("cnt").textContent=idx+"/"+trades.length+" trades";
+  if(t){$("last").textContent=(t.pnl<0?"-":"+")+"$"+Math.abs(Math.round(t.pnl)).toLocaleString();$("last").className=t.pnl<0?"neg":"pos"}
+  else $("last").textContent="";
+}
+
+// ---------- pipeline strip ----------
+const STG=[["LISTENER","--c"],["GRADER","--p"],["FILTER","--dim"],["SIZER","--y"],["EXECUTOR","--g"],["EXIT MGR","--o"]];
+$("stages").innerHTML=STG.map(([n,c],i)=>`<div class="st" id="s${i}" style="--col:var(${c})"><b>${n}</b><em>idle</em></div>`).join("");
+function pulse(){STG.forEach((_,i)=>setTimeout(()=>{const e=$("s"+i);e.classList.add("hot");e.querySelector("em").textContent="live";setTimeout(()=>{e.classList.remove("hot");e.querySelector("em").textContent="on"},260)},i*55))}
+
+// ---------- mindstream canvas ----------
+const mc=$("mind"), mx=mc.getContext("2d"), MW=1200, MH=760, CX=330, CY=370, RAD=300;
+const ring=T.map((s,i)=>{const a=i/T.length*Math.PI*2-Math.PI/2;return{s,x:CX+Math.cos(a)*RAD,y:CY+Math.sin(a)*RAD*.96,a,lit:0}});
+let beams=[], dots=Array.from({length:120},()=>({a:Math.random()*6.28,r:60+Math.random()*130,v:.002+Math.random()*.004}));
+function alertFlow(t){
+  const n=ring.find(r=>r.s===t.ticker)||ring[0]; n.lit=1;
+  beams.push({n,t,p:0,out:0,col:t.win?"#2ee57d":"#ff4d5e"});
+  $("cmd").textContent=`> ${t.ticker} ${t.side} · ${t.strategy} · grade ${t.grade.toFixed(2)} -> BUY`;
+  lastCards.unshift(t); lastCards=lastCards.slice(0,5);
+}
+function drawMind(){
+  mx.clearRect(0,0,MW,MH);
+  dots.forEach(d=>{d.a+=d.v;mx.fillStyle="#7d8fb255";mx.fillRect(CX+Math.cos(d.a)*d.r,CY+Math.sin(d.a)*d.r,2,2)});
+  mx.font="15px monospace";mx.textAlign="center";
+  ring.forEach(n=>{
+    n.lit=Math.max(0,n.lit-.012);
+    mx.fillStyle=n.lit>0?`rgba(46,229,125,${.4+n.lit*.6})`:"#4a5778";
+    mx.font=n.lit>0?"bold 20px monospace":"13px monospace";
+    mx.fillText(n.s,n.x+Math.cos(n.a)*(n.lit>0?26:20),n.y+Math.sin(n.a)*(n.lit>0?26:20)+5);
+    mx.beginPath();mx.arc(n.x,n.y,n.lit>0?6:3,0,6.28);mx.fillStyle=n.lit>0?"#fff":"#39465f";mx.fill();
+  });
+  // AI core
+  mx.beginPath();mx.arc(CX,CY,34,0,6.28);mx.fillStyle="#0b1a18";mx.fill();mx.strokeStyle="#2ee57d";mx.lineWidth=3;mx.stroke();
+  mx.fillStyle="#cdebd9";mx.font="bold 24px monospace";mx.fillText("AI",CX,CY+8);
+  // beams in → core, curves out → cards
+  beams=beams.filter(b=>b.p<1.6);
+  beams.forEach(b=>{
+    b.p+=.035;
+    const p=Math.min(b.p,1);
+    mx.strokeStyle=b.col;mx.lineWidth=3;mx.globalAlpha=Math.max(0,1.6-b.p);
+    mx.beginPath();mx.moveTo(b.n.x,b.n.y);mx.quadraticCurveTo(CX+(b.n.x-CX)*.2,CY+(b.n.y-CY)*.2-40,b.n.x+(CX-b.n.x)*p,b.n.y+(CY-b.n.y)*p);mx.stroke();
+    mx.globalAlpha=1;
+  });
+  for(let i=0;i<lastCards.length;i++){
+    const y=62+i*145;mx.strokeStyle="#ff9a3d99";mx.lineWidth=2;mx.beginPath();mx.moveTo(CX+36,CY);
+    mx.bezierCurveTo(CX+300,CY,CX+300,y,720,y);mx.stroke();
+  }
+  mx.textAlign="left";
+  lastCards.forEach((t,i)=>{
+    const y=62+i*145-34, col=t.grade>=.9?"#2ee57d":t.grade>=.85?"#ffc83d":"#d89a2c";
+    mx.fillStyle="#0a0f1d";mx.strokeStyle="#1a2338";mx.lineWidth=2;mx.beginPath();mx.roundRect(720,y,440,68,10);mx.fill();mx.stroke();
+    mx.fillStyle=col;mx.beginPath();mx.roundRect(736,y+14,50,40,6);mx.fill();
+    mx.fillStyle="#04130a";mx.font="bold 22px monospace";mx.textAlign="center";mx.fillText(Math.round(t.grade*100),761,y+42);
+    mx.textAlign="left";mx.fillStyle="#e6edf8";mx.font="bold 22px monospace";mx.fillText(t.ticker,804,y+42);
+    mx.fillStyle=t.win?"#2ee57d":"#ff4d5e";mx.font="20px monospace";mx.fillText((t.pct>0?"+":"")+Math.round(t.pct*100)+"%",930,y+42);
+    mx.fillText((t.pnl<0?"-":"+")+"$"+Math.abs(Math.round(t.pnl)).toLocaleString(),1030,y+42);
+  });
+}
+
+// ---------- equity + monthly chart ----------
+const ec=$("eq"), ex=ec.getContext("2d");
+function monthKey(d){return d.slice(0,7)}
+function drawEq(){
+  const W=1200,H=520,L=60,B=60,top=30; ex.clearRect(0,0,W,H);
+  if(!trades.length) return;
+  const mks=[...new Set(trades.map(t=>monthKey(t.day)))], mi=Object.fromEntries(mks.map((m,i)=>[m,i]));
+  const mpnl=mks.map(()=>0); for(let i=0;i<idx;i++) mpnl[mi[monthKey(trades[i].day)]]+=trades[i].pnl;
+  const total=trades.reduce((a,t)=>a+t.pnl,0), maxEq=Math.max(1e4,total*1.25);
+  const bw=(W-L-20)/mks.length, base=H-B, ph=base-top;
+  ex.font="15px monospace";ex.textAlign="right";ex.fillStyle="#4a5778";
+  [0,.33,.66,1].forEach(f=>{const y=base-f*ph;ex.fillText(Math.round(maxEq*f/1000)+"k",L-8,y+5);ex.strokeStyle="#141b2e";ex.beginPath();ex.moveTo(L,y);ex.lineTo(W-10,y);ex.stroke()});
+  const mx_=Math.max(...mpnl.map(Math.abs),1e3), bh=v=>Math.min(Math.abs(v)/maxEq*ph*1.6,ph*.7);
+  ex.textAlign="center";
+  mks.forEach((m,i)=>{
+    const x=L+i*bw+bw*.15, w=bw*.7, v=mpnl[i], cur=i===mi[monthKey(trades[Math.max(0,idx-1)].day)];
+    ex.fillStyle="#4a5778";ex.fillText(new Date(m+"-15").toLocaleString("en",{month:"short"}),x+w/2,H-24);
+    if(!v) return;
+    const h=bh(v); ex.fillStyle=v>0?"#1f8a52":"#8a2431"; ex.fillRect(x,v>0?base-h:base,w,v>0?h:Math.min(h,8));
+    ex.fillStyle=v>0?"#2ee57d":"#ff6b7a";ex.fillText((v>0?"+":"-")+Math.round(Math.abs(v)/1000)+"k",x+w/2,v>0?base-h-8:base+22-0);
+  });
+  // equity line
+  ex.beginPath();ex.strokeStyle="#2ee57d";ex.lineWidth=3;ex.shadowColor="#2ee57d";ex.shadowBlur=10;
+  let eq=0,lx=0,ly=0;
+  for(let i=0;i<idx;i++){eq+=trades[i].pnl;const x=L+(mi[monthKey(trades[i].day)]+ (+trades[i].day.slice(8,10)/31))*bw, y=base-Math.max(0,eq)/maxEq*ph;
+    i?ex.lineTo(x,y):ex.moveTo(x,y);lx=x;ly=y}
+  ex.stroke();ex.shadowBlur=0;
+  if(idx){ex.beginPath();ex.arc(lx,ly,9,0,6.28);ex.fillStyle="#2ee57d";ex.fill();ex.strokeStyle="#0b1020";ex.lineWidth=3;ex.stroke()}
+}
+function draw(){drawMind();drawEq()}
+
+// ---------- tape ----------
+function tapeRow(t){
+  const d=document.createElement("div");d.className="row";
+  d.innerHTML=`<span style="color:var(--dim)">${t.day.slice(2)}</span><span>${t.ticker}</span><span class="tag ${t.win?"w":"l"}">${t.win?"WIN":"LOSS"}</span><span class="${t.win?"pos":"neg"}">${t.pct>0?"+":""}${(t.pct*100).toFixed(1)}%</span><span class="r ${t.win?"pos":"neg"}">${t.pnl<0?"-":"+"}$${Math.abs(Math.round(t.pnl)).toLocaleString()}</span>`;
+  const tp=$("tape");tp.prepend(d);while(tp.children.length>14)tp.lastChild.remove();
+}
+
+// ---------- replay loop ----------
+let acc=0;
+function step(){
+  if(idx>=trades.length) return;
+  const t=trades[idx++]; run+=t.pnl; if(t.win)wins++;
+  alertFlow(t);pulse();tapeRow(t);setStats(t);
+  if(idx===trades.length){$("top").classList.add("glow");$("mode").textContent="● DONE"}
+}
+let prev=performance.now();
+function frame(now){
+  const dt=now-prev;prev=now;
+  if(!paused&&idx<trades.length){acc+=dt*parseInt($("spd").value)/1000;while(acc>=1){acc--;step()}}
+  draw();requestAnimationFrame(frame);
+}
+$("play").onclick=()=>{paused=!paused;$("play").textContent=paused?"▶ play":"⏸ pause"};
+$("restart").onclick=()=>{$("top").classList.remove("glow");$("mode").textContent="● REPLAY";reset()};
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(s=>{try{const j=JSON.parse(s);load(j);$("per").textContent="loaded "+f.name}catch(_){alert("Not a valid trades.json")}})};
+
+load(simulate());
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
